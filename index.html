@@ -1,0 +1,741 @@
+<title>FlipCall</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: sticker-arcade sportsbook. Ticker tape, hero with a flipping coin, mode switch,
+   a scannable grid of market stickers (or a round strip), and a sticky bet slip on the right
+   (a bottom sheet on phones). One bold move: the gold coin and its chunky press-buttons.
+   Committed single dark look by choice. */
+:root{
+  color-scheme: dark;
+  --ink:#06070e;        /* outlines + hard shadows */
+  --bg:#10132b;         /* deep blue ink */
+  --panel:#191d3b;      /* sticker card */
+  --panel-2:#21264a;    /* inset */
+  --line:#2c325e;       /* soft rule */
+  --fg:#f5f3ff;
+  --muted:#aeb0d4;
+  --faint:#7175a3;
+  --gold:#ffc83d;       /* brand: the coin */
+  --gold-deep:#d99a00;
+  --up:#2fe39a;  --up-deep:#109a62;
+  --down:#ff5a6e; --down-deep:#c22a40;
+  --warn:#ffd86b;
+  --display:"Lilita One","Arial Rounded MT Bold",system-ui,sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"DM Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --r:18px;
+  --pop:0 4px 0 var(--ink);
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.5;-webkit-font-smoothing:antialiased;
+  background-image:radial-gradient(circle at 1px 1px,#1d2250 1px,transparent 1.6px);background-size:22px 22px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:50;background:var(--bg)}
+h1,h2,h3{margin:0;font-family:var(--display);font-weight:400;letter-spacing:.005em;text-wrap:balance}
+button{font:inherit;color:inherit}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.up{color:var(--up)} .down{color:var(--down)}
+.wrap{max-width:1200px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* chunky press button */
+.press{border:2px solid var(--ink);border-radius:14px;box-shadow:var(--pop);cursor:pointer;transition:transform .08s,box-shadow .08s,filter .15s;font-weight:800}
+.press:hover{filter:brightness(1.06)}
+.press:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.press:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:var(--pop)}
+.press.gold{background:var(--gold);color:#2a1d00}
+.press.up{background:var(--up);color:#032517}
+.press.down{background:var(--down);color:#2b0309}
+.press.plain{background:var(--panel-2);color:var(--fg)}
+
+/* header */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:45;background:rgba(16,19,43,.92);backdrop-filter:blur(8px);border-bottom:2px solid var(--ink)}
+.bar .wrap{display:flex;align-items:center;gap:12px;padding-block:10px}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--display);font-size:25px;line-height:1}
+.logo .mini{width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe38a,var(--gold) 55%,var(--gold-deep));border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink);display:grid;place-items:center}
+.devchip{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:#2b2610;color:var(--warn);border:1.5px solid #4a4116;white-space:nowrap}
+.spacer{flex:1}
+.wbtn{padding:9px 16px;font-size:14px}
+.howbtn{background:none;border:0;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer;padding:8px}
+.howbtn:hover{color:var(--fg)}
+@media(max-width:560px){.howbtn{display:none}.devchip{display:none}}
+
+/* ticker tape */
+.tape{border-bottom:2px solid var(--ink);background:var(--gold);color:#2a1d00;overflow:hidden;white-space:nowrap}
+.tape .run{display:inline-flex;gap:28px;padding-block:6px;padding-left:16px;animation:tape 48s linear infinite;font-family:var(--mono);font-size:13px}
+.tape .tk{display:inline-flex;gap:7px;align-items:baseline}
+.tape .tk b{font-family:var(--body);font-weight:800}
+.tape .tk .c.up{color:#06633d} .tape .tk .c.down{color:#9a1328}
+@keyframes tape{to{transform:translateX(-50%)}}
+
+/* hero */
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr);gap:32px;align-items:center;padding-block:30px 8px}
+@media(max-width:820px){.hero .wrap{grid-template-columns:1fr;padding-block:22px 4px}.stage{display:none!important}}
+.eyebrow{font-family:var(--mono);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.hero h1{font-size:clamp(38px,6vw,66px);line-height:.95;margin:10px 0 12px}
+.hero h1 .g{color:var(--gold);-webkit-text-stroke:2px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink)}
+.hero p{color:var(--muted);font-size:16.5px;max-width:52ch;margin:0}
+.facts{list-style:none;margin:18px 0 0;padding:14px 0 0;display:flex;flex-wrap:wrap;gap:8px 26px;border-top:2px dashed var(--line);font-size:13.5px;color:var(--muted)}
+.facts b{font-family:var(--display);font-weight:400;font-size:17px;color:var(--gold);margin-right:4px}
+
+.stage{position:relative;border:2px solid var(--ink);border-radius:26px;background:radial-gradient(120% 90% at 50% 15%,#2a3170,#161a3a 70%);box-shadow:0 6px 0 var(--ink);min-height:270px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:26px 18px;overflow:hidden}
+.stage::before{content:"";position:absolute;inset:0;background:repeating-conic-gradient(from 0deg at 50% 42%,#ffffff07 0 10deg,transparent 10deg 20deg)}
+.flipper{position:relative;width:170px;height:170px;perspective:800px}
+.coin3d{position:absolute;inset:0;transform-style:preserve-3d;animation:flip 3.4s cubic-bezier(.55,0,.25,1) infinite}
+@keyframes flip{0%,28%{transform:rotateY(0) translateY(0)}40%{transform:rotateY(90deg) translateY(-26px)}52%,78%{transform:rotateY(180deg) translateY(0)}90%{transform:rotateY(270deg) translateY(-26px)}100%{transform:rotateY(360deg) translateY(0)}}
+.face{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:4px solid var(--ink);display:grid;place-items:center;
+  background:radial-gradient(circle at 34% 28%,#fff1b8 0,#ffd55a 30%,var(--gold) 55%,var(--gold-deep) 100%);box-shadow:inset 0 0 0 10px #ffffff22,inset 0 -8px 0 #00000022}
+.face::after{content:"";position:absolute;inset:16px;border-radius:50%;border:3px dashed #6b4a0055}
+.face.back{transform:rotateY(180deg)}
+.face span{font-family:var(--display);font-size:22px;color:var(--ink);position:absolute;bottom:30px}
+.shadow{width:120px;height:16px;border-radius:50%;background:#00000066;filter:blur(3px);animation:shad 3.4s cubic-bezier(.55,0,.25,1) infinite}
+@keyframes shad{0%,28%,52%,78%,100%{transform:scaleX(1);opacity:.8}40%,90%{transform:scaleX(.7);opacity:.45}}
+.stagecap{position:relative;text-align:center;font-size:13.5px;color:var(--muted);max-width:30ch}
+.stagecap b{color:var(--fg)}
+.livepx{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.livepx b{color:var(--fg);font-weight:500}
+
+/* game tabs + filters: one block, one job */
+.filters .wrap{display:flex;flex-direction:column;gap:10px;padding-block:22px 4px}
+.tabs{display:flex;align-items:flex-end;gap:26px;border-bottom:2px solid var(--line)}
+.mode{background:none;border:0;padding:0 0 10px;margin-bottom:-2px;border-bottom:4px solid transparent;cursor:pointer;text-align:left;font-family:var(--display);font-size:30px;line-height:1;color:var(--faint);transition:color .15s}
+.mode small{display:block;font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--faint);margin-top:5px;letter-spacing:.01em}
+.mode:hover{color:var(--muted)}
+.mode[aria-pressed=true]{color:var(--fg);border-bottom-color:var(--gold)}
+.mode[aria-pressed=true] small{color:var(--muted)}
+@media(max-width:520px){.tabs{gap:18px}.mode{font-size:25px}.mode small{font-size:11.5px}}
+.frow{display:flex;gap:7px;align-items:center;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.frow::-webkit-scrollbar{display:none}
+.flabel{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);width:52px;flex:none}
+.pill{font-size:13.5px;font-weight:700;padding:6px 13px;border-radius:999px;border:2px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
+.pill:hover{color:var(--fg);border-color:var(--faint)}
+.pill[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--ink);box-shadow:0 2px 0 var(--ink)}
+.pill .mc{font-family:var(--mono);font-weight:400;font-size:11px;opacity:.7;margin-left:5px}
+.clock{margin-left:auto;padding-bottom:12px;font-family:var(--mono);font-size:12px;color:var(--faint);white-space:nowrap}
+@media(max-width:520px){.clock{display:none}}
+.memenote{font-size:13px;color:var(--muted);padding:10px 14px;border-radius:14px;border:2px dashed var(--line)}
+.memenote b{color:var(--fg)}
+
+/* layout */
+.main .wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding-block:14px 70px;align-items:start}
+@media(max-width:900px){.main .wrap{grid-template-columns:1fr}}
+
+/* coin sticker */
+.stk{width:40px;height:40px;border-radius:50%;border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink);display:grid;place-items:center;font-family:var(--display);font-size:14px;flex:none;transform:rotate(-6deg)}
+
+/* market grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:14px}
+.mk{background:var(--panel);border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--pop);display:flex;flex-direction:column;gap:12px;padding:14px;min-width:0;transition:outline-color .15s;outline:3px solid transparent;outline-offset:2px}
+.mk.sel{outline-color:var(--gold)}
+.mkhead{display:flex;gap:11px;align-items:flex-start}
+.mkq{font-weight:800;font-size:15.5px;line-height:1.25;min-width:0}
+.tf{display:inline-block;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:var(--panel-2);color:var(--muted);margin-bottom:4px;border:1px solid var(--line)}
+.mkmid{display:flex;align-items:center;gap:12px}
+.chance{font-family:var(--display);font-size:38px;line-height:.9}
+.chance small{display:block;font-family:var(--body);font-weight:600;font-size:11.5px;color:var(--faint);margin-top:4px;letter-spacing:.02em}
+.mkmid canvas{flex:1;min-width:0;height:44px}
+.cd{text-align:right;flex:none}
+.cd .t{font-family:var(--mono);font-size:15px}
+.cd .l{font-size:10.5px;color:var(--faint);letter-spacing:.08em;text-transform:uppercase}
+.cd.soon .t{color:var(--warn)}
+.tags{display:flex;gap:6px;align-items:center;margin-bottom:4px}
+.tags .tf{margin:0}
+.aitag{font-family:var(--mono);font-size:10.5px;padding:2px 7px;border-radius:6px;border:1px solid currentColor;white-space:nowrap}
+.aitag.cheap{color:var(--up)} .aitag.rich{color:var(--down)}
+.ai{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.ai .tag{font-family:var(--mono);font-size:10.5px;font-weight:500;padding:2px 6px;border-radius:6px;background:#2d2a52;color:#c9c3ff;border:1px solid #423d78}
+.ai b{font-weight:700}
+.ai b.cheap{color:var(--up)} .ai b.rich{color:var(--down)} .ai b.fair{color:var(--fg)}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.sides .press{padding:9px 10px;display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
+.sides .press .x{font-family:var(--mono);font-weight:500;font-size:13px}
+.mkfoot{display:flex;justify-content:space-between;gap:8px;white-space:nowrap;font-family:var(--mono);font-size:11.5px;color:var(--faint);border-top:2px dashed var(--line);padding-top:9px}
+
+/* rounds */
+.rwrap{background:var(--panel);border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--pop);overflow:hidden}
+.rhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px;border-bottom:2px solid var(--ink);background:var(--panel-2)}
+.rhead h2{font-size:24px;line-height:1}
+.rhead .sub{font-family:var(--mono);font-size:12px;color:var(--faint)}
+.bigpx{font-family:var(--display);font-size:32px;line-height:1}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(236px,1fr);gap:14px;padding:18px 16px;overflow-x:auto;scroll-snap-type:x mandatory}
+.rc{border:2px solid var(--ink);border-radius:16px;background:var(--panel-2);padding:12px;display:flex;flex-direction:column;gap:10px;scroll-snap-align:start;min-height:292px;position:relative}
+.rc.live{background:#23295a;box-shadow:0 0 0 3px var(--gold),var(--pop)}
+.rc.ended{opacity:.78}
+.rc.later{opacity:.55;border-style:dashed}
+.rtop{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.st{font-weight:500;padding:2px 8px;border-radius:6px;border:1.5px solid var(--ink)}
+.st.live{background:var(--gold);color:#2a1d00} .st.next{background:var(--fg);color:var(--bg)} .st.ended,.st.later{background:var(--panel);color:var(--muted)}
+.prog{height:8px;border-radius:99px;border:2px solid var(--ink);background:var(--panel);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--gold);width:0}
+.dir{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:12px;border:2px solid var(--ink);font-family:var(--display);font-size:19px;background:var(--panel)}
+.dir .x{font-family:var(--mono);font-size:12.5px}
+.dir.u{color:var(--up)} .dir.d{color:var(--down)}
+.dir.win.u{background:var(--up);color:#032517;box-shadow:0 3px 0 var(--ink)}
+.dir.win.d{background:var(--down);color:#2b0309;box-shadow:0 3px 0 var(--ink)}
+.rbody{display:flex;flex-direction:column;gap:6px;flex:1;padding:10px;border-radius:12px;background:var(--panel);border:1.5px solid var(--line)}
+.rl{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.rl .k{color:var(--faint)} .rl .v{font-family:var(--mono)}
+.rl.hl .v{font-family:var(--display);font-size:22px;line-height:1.1}
+.stamp{position:absolute;top:6px;right:8px;transform:rotate(-7deg);font-family:var(--display);font-size:16px;line-height:1.1;padding:2px 9px;border:2.5px solid currentColor;border-radius:9px;background:var(--panel-2);pointer-events:none;white-space:nowrap}
+.mine{font-family:var(--mono);font-size:11.5px;text-align:center;color:var(--gold)}
+.rtip{font-size:12.5px;color:var(--muted);line-height:1.45}
+.rtip b{color:var(--fg)}
+.rbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rbtns .press{padding:10px 6px;font-family:var(--display);font-weight:400;font-size:18px}
+
+/* rail + slip */
+.rail{display:flex;flex-direction:column;gap:16px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 74px)}
+@media(max-width:900px){.rail{position:static}}
+.box{background:var(--panel);border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--pop);overflow:hidden}
+.boxh{display:flex;align-items:center;gap:8px;padding:12px 15px;border-bottom:2px solid var(--ink);font-family:var(--display);font-size:19px;background:var(--panel-2)}
+.boxh .cnt{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--faint)}
+.boxh .x{margin-left:auto;background:none;border:0;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:0 4px;display:none}
+.slip.hot .boxh{background:var(--gold);color:#2a1d00}
+.slipb{padding:14px;display:flex;flex-direction:column;gap:12px}
+.empty{padding:20px 16px;color:var(--faint);font-size:13.5px;text-align:center;line-height:1.5}
+.sliptitle{display:flex;gap:10px;align-items:flex-start;font-weight:800;font-size:14.5px;line-height:1.3}
+.slipsub{font-family:var(--mono);font-size:11.5px;color:var(--faint);font-weight:400;margin-top:2px}
+.toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toggle button{padding:9px;border-radius:12px;border:2px solid var(--line);background:transparent;font-family:var(--display);font-size:18px;cursor:pointer;color:var(--muted)}
+.toggle button.on.a{background:var(--up);color:#032517;border-color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+.toggle button.on.b{background:var(--down);color:#2b0309;border-color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+.amtrow{display:flex;gap:8px;align-items:center}
+.amtrow label{font-size:12px;color:var(--faint);font-family:var(--mono)}
+.amt{flex:1;min-width:0;font-family:var(--mono);font-size:18px;background:var(--bg);border:2px solid var(--ink);color:var(--fg);border-radius:12px;padding:9px 12px}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.quick button{font-family:var(--mono);font-size:12.5px;padding:6px;border-radius:9px;border:2px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.quick button:hover{border-color:var(--faint);color:var(--fg)}
+.kv{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1.5px solid var(--line)}
+.kv div{display:flex;justify-content:space-between;font-size:13px}
+.kv span{color:var(--faint)} .kv b{font-family:var(--mono);font-weight:500}
+.kv b.big{font-family:var(--display);font-weight:400;font-size:20px;color:var(--gold)}
+.cp{border-radius:12px;border:1.5px solid #423d78;background:#1c1a40;padding:10px 12px;font-size:12.5px;color:var(--muted);line-height:1.45}
+.cp .h{display:flex;align-items:center;gap:8px;margin-bottom:6px;color:var(--fg);font-weight:700}
+.cp .h .tag{font-family:var(--mono);font-size:10.5px;font-weight:500;padding:2px 6px;border-radius:6px;background:#2d2a52;color:#c9c3ff;border:1px solid #423d78}
+.cp .nums{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px;text-align:center}
+.cp .nums div{background:#14122e;border-radius:8px;padding:5px}
+.cp .nums b{display:block;font-family:var(--mono);font-weight:500;color:var(--fg);font-size:14px}
+.cp .nums span{font-size:10.5px;color:var(--faint)}
+.place{padding:13px;font-family:var(--display);font-weight:400;font-size:21px;width:100%}
+.clear{background:none;border:0;color:var(--faint);font-size:12.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:900px){
+  .slip.sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;border-radius:22px 22px 0 0;border-bottom:0;max-height:82vh;overflow:auto;
+    padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -10px 40px #000a}
+  .slip.sheet .boxh{padding-left:max(15px,env(safe-area-inset-left,0px));padding-right:max(15px,env(safe-area-inset-right,0px))}
+  .slip.sheet .boxh .x{display:block}
+  .slip.sheet .slipb{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+  .slip:not(.sheet){display:none}
+}
+
+.list{padding:6px 7px;max-height:330px;overflow:auto}
+.pos{display:flex;gap:10px;align-items:center;padding:9px 8px;border-radius:10px}
+.pos:hover{background:var(--panel-2)}
+.pos .s{width:44px;font-family:var(--display);font-size:14px}
+.pos .s.a{color:var(--up)} .pos .s.b{color:var(--down)}
+.pos .m{flex:1;min-width:0}
+.pos .ln{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pos .sm{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.pos .p{text-align:right;font-family:var(--mono);font-size:12.5px}
+.res{font-family:var(--mono);font-size:10.5px;padding:1px 6px;border-radius:6px;border:1px solid currentColor}
+.lb{display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:13.5px}
+.lb .rk{font-family:var(--display);color:var(--faint);width:20px}
+.lb .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.lb .pnl{font-family:var(--mono)}
+.lb.me{background:#2b2610;border-radius:10px}
+.lb.me .nm{color:var(--gold)}
+
+/* footer */
+.foot{border-top:2px solid var(--ink);background:#0c0f22}
+.foot .wrap{padding-block:28px 44px;display:flex;flex-direction:column;gap:16px}
+.foot h3{font-size:22px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.fgrid div{font-size:13.5px;color:var(--muted);line-height:1.55}
+.fgrid b{display:block;color:var(--fg);font-size:14.5px;margin-bottom:3px}
+.disc{font-size:12px;color:var(--faint);border-top:2px dashed var(--line);padding-top:14px;line-height:1.55;max-width:90ch}
+
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) rotate(-1.5deg) scale(.96);
+  background:var(--fg);color:var(--bg);font-weight:800;font-size:14.5px;padding:11px 18px;border-radius:14px;border:2px solid var(--ink);box-shadow:0 4px 0 var(--ink);
+  z-index:80;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) rotate(-1.5deg) scale(1)}
+.toast.win{background:var(--up);color:#032517} .toast.loss{background:var(--down);color:#2b0309} .toast.info{background:var(--gold);color:#2a1d00}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.tape{overflow-x:auto}}
+</style>
+
+<header class="bar">
+  <div class="wrap">
+    <span class="logo"><span class="mini"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7l4-4 4 4M4 9l4 4 4-4" fill="none" stroke="#06070e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>FlipCall</span>
+    <span class="devchip" id="modeChip" title="Prices start from a real snapshot, then move in your browser. Balances are test SOL.">Demo · test SOL</span>
+    <span class="spacer"></span>
+    <button class="howbtn" id="howBtn" type="button">How it settles</button>
+    <button class="press gold wbtn" id="connectBtn" type="button">Connect wallet</button>
+  </div>
+</header>
+
+<div class="tape" aria-label="Live prices"><div class="run" id="tape"></div></div>
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Prediction markets on Solana</div>
+      <h1><span class="g">Call it.</span><br>The oracle settles it.</h1>
+      <p>Quick UP/DOWN rounds or YES/NO markets that run from one hour to one month, on BTC, ETH, SOL and the biggest Solana memes. When time runs out, the Pyth price picks the winner.</p>
+      <ul class="facts">
+        <li><b>Pyth</b> settles every call</li>
+        <li><b>0</b> house risk: players fund each other</li>
+        <li><b>Capped</b> pots, so whales can't push it</li>
+      </ul>
+    </div>
+    <div class="stage" aria-hidden="true">
+      <div class="livepx"><span>SOL <b id="heroPx">—</b></span><span id="heroChg">—</span></div>
+      <div class="flipper">
+        <div class="coin3d">
+          <div class="face"><svg width="70" height="70" viewBox="0 0 24 24"><path d="M5 14l7-7 7 7" fill="none" stroke="#0c7a4c" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>UP</span></div>
+          <div class="face back"><svg width="70" height="70" viewBox="0 0 24 24"><path d="M5 10l7 7 7-7" fill="none" stroke="#b32038" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DOWN</span></div>
+        </div>
+      </div>
+      <div class="shadow"></div>
+      <div class="stagecap"><b>Heads or tails, but with a chart.</b> Nobody flips the coin. The price does.</div>
+    </div>
+  </div>
+</section>
+
+<nav class="filters" aria-label="Game and filters">
+  <div class="wrap">
+    <div class="tabs" role="tablist">
+      <button class="mode" type="button" role="tab" data-mode="markets" aria-pressed="true">Markets<small>YES / NO · 1 hour to 1 month</small></button>
+      <button class="mode" type="button" role="tab" data-mode="rounds" aria-pressed="false">Rounds<small>UP / DOWN · every 5m, 15m, 1h</small></button>
+      <button class="mode" type="button" role="tab" data-mode="live" id="liveTab" aria-pressed="false" hidden>Live<small>on-chain · Solana devnet</small></button>
+      <span class="clock" id="clock"></span>
+    </div>
+    <div class="frow" id="rowAsset"></div>
+    <div class="frow" id="rowTime"></div>
+    <div class="memenote" id="memeNote" hidden><b>Big memes only.</b> The six largest Solana memecoins by market cap and 24h volume that have a Pyth price feed. New thin coins stay out, because a whale could push their price.</div>
+  </div>
+</nav>
+
+<main class="main">
+  <div class="wrap">
+    <div id="feed" style="min-width:0"></div>
+    <aside class="rail">
+      <section class="box slip" id="slip" aria-label="Bet slip">
+        <div class="boxh"><span>Bet slip</span><button class="x" id="slipClose" type="button" aria-label="Close bet slip">×</button></div>
+        <div id="slipBody"></div>
+      </section>
+      <section class="box">
+        <div class="boxh">Your bets <span class="cnt" id="posCnt">0</span></div>
+        <div class="list" id="positions"></div>
+      </section>
+      <section class="box">
+        <div class="boxh">Top callers <span class="cnt">sample players</span></div>
+        <div class="list" id="board"></div>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <h3>How FlipCall works</h3>
+    <div class="fgrid">
+      <div><b>Two games, one engine</b>Rounds are quick UP/DOWN calls on a fixed clock. Markets ask if a coin will be above a price by a deadline. Both use the same pools and the same oracle.</div>
+      <div><b>Pyth decides</b>When time is up, anyone can trigger settle. The program reads the Pyth price and pays the winning side. If one side is empty, everyone gets refunded.</div>
+      <div><b>Players fund each other</b>Winners split the losing side's pool after a 3% fee. FlipCall never takes a side, so there is no house balance for a whale to drain.</div>
+      <div><b>Hard to rig</b>Only coins with a Pyth feed are listed, and every pot has a cap, so pushing the price past the line costs more than the prize.</div>
+    </div>
+    <div class="disc">Devnet preview. Starting prices are a real market snapshot (CoinGecko, 2 Dec 2026); moves after that are simulated in your browser and balances are test SOL. No real funds. The 3% fee means players lose money on average. 18+ where lawful; access may be restricted in some places. Not financial advice.</div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const FEE = 0.03;
+const MIN = 60000, HR = 3600000, DAY = 86400000, YEAR_MS = 365*DAY, SEC_PER_YEAR = 365*24*3600;
+
+// ---------- formatting ----------
+const SUBS='₀₁₂₃₄₅₆₇₈₉';
+function fmtUSD(n){
+  if(!isFinite(n)) return '—';
+  if(n>=1000) return n.toLocaleString('en-US',{maximumFractionDigits:0});
+  if(n>=1) return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  if(n>=0.001) return n.toLocaleString('en-US',{maximumSignificantDigits:4,minimumSignificantDigits:3});
+  const s=n.toFixed(20).slice(2); let z=0; while(s[z]==='0') z++;
+  return '0.0'+String(z).split('').map(d=>SUBS[d]).join('')+(s.slice(z,z+3).replace(/0+$/,'')||'0');
+}
+const fmtSOL=n=>(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtBig=n=>n>=1e9?'$'+(n/1e9).toFixed(1)+'B':'$'+Math.round(n/1e6)+'M';
+function fmtLeft(ms){const s=Math.max(0,Math.floor(ms/1000));
+  if(s>=86400)return Math.floor(s/86400)+'d '+Math.floor((s%86400)/3600)+'h';
+  if(s>=3600)return Math.floor(s/3600)+'h '+String(Math.floor((s%3600)/60)).padStart(2,'0')+'m';
+  return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+const fmtWhen=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const fmtHM=t=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+function erf(x){const t=1/(1+0.3275911*Math.abs(x));const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return x>=0?y:-y;}
+const normCDF=z=>0.5*(1+erf(z/Math.SQRT2));
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const now=()=>Date.now();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- assets ----------
+// Starting price, market cap, 24h volume: CoinGecko snapshot, 2 Dec 2026. Each coin has a Pyth X/USD feed.
+const ASSET={
+  BTC:{name:'Bitcoin',tier:'major',px:59696,vol:0.55,mcap:1201e9,v24:27336e6,bg:'#f7931a',fg:'#2a1600',sym:'₿',cap:500},
+  ETH:{name:'Ethereum',tier:'major',px:1668.65,vol:0.70,mcap:204e9,v24:9268e6,bg:'#8c9cff',fg:'#10164a',sym:'Ξ',cap:500},
+  SOL:{name:'Solana',tier:'major',px:72.29,vol:0.85,mcap:42.8e9,v24:2176e6,bg:'#3ef0c0',fg:'#062a22',sym:'◎',cap:500},
+  PENGU:{name:'Pudgy Penguins',tier:'meme',px:0.00441381,vol:1.30,mcap:277e6,v24:42e6,bg:'#8fd3ff',fg:'#0a2a44',sym:'PG',cap:150},
+  TRUMP:{name:'Official Trump',tier:'meme',px:0.784389,vol:1.20,mcap:231e6,v24:466e6,bg:'#ffd75c',fg:'#3a2a00',sym:'TR',cap:150},
+  BONK:{name:'Bonk',tier:'meme',px:0.00000217,vol:1.30,mcap:191e6,v24:26e6,bg:'#ffa62b',fg:'#3a1d00',sym:'BK',cap:150},
+  WIF:{name:'dogwifhat',tier:'meme',px:0.136745,vol:1.35,mcap:137e6,v24:28e6,bg:'#e8b98f',fg:'#3a2210',sym:'WF',cap:150},
+  FARTCOIN:{name:'Fartcoin',tier:'meme',px:0.084025,vol:1.50,mcap:84e6,v24:10e6,bg:'#a6e35a',fg:'#1d3300',sym:'FC',cap:150},
+  PNUT:{name:'Peanut the Squirrel',tier:'meme',px:0.02922367,vol:1.50,mcap:29e6,v24:10e6,bg:'#f0a860',fg:'#3a1f05',sym:'PN',cap:150},
+};
+const MAJORS=['BTC','ETH','SOL'], MEMES=['PENGU','TRUMP','BONK','WIF','FARTCOIN','PNUT'];
+for(const k in ASSET){const a=ASSET[k];let p=a.px;const back=[p];
+  for(let i=0;i<119;i++){p=p*Math.exp(-a.vol/Math.sqrt(SEC_PER_YEAR)*gauss());back.push(p);} a.hist=back.reverse();}
+const stk=(k,size)=>{const a=ASSET[k];return `<span class="stk" style="background:${a.bg};color:${a.fg};${size?`width:${size}px;height:${size}px`:''}">${a.sym}</span>`;};
+const chg60=k=>{const a=ASSET[k];const d0=a.hist[a.hist.length-61]||a.hist[0];return (a.px-d0)/d0*100;};
+
+// ---------- wallet / positions ----------
+let wallet=null, balance=50;
+const positions=[];
+const board=[{nm:'flipking.sol',pnl:42.8},{nm:'degenmara',pnl:31.1},{nm:'pythwatcher',pnl:19.6},{nm:'solsniper88',pnl:12.0},{nm:'nocoiner',pnl:-8.4}];
+const realized=()=>positions.reduce((s,p)=>s+(p.status==='open'?0:p.paid-p.amt),0);
+const multOf=(mine,other)=>mine>0?(mine+other)*(1-FEE)/mine:0;
+function settlePositions(kind,ref,winner){
+  for(const p of positions){
+    if(p.kind!==kind||p.ref!==ref||p.status!=='open') continue;
+    const pool=p.pool();
+    if(winner==='TIE'||pool.A===0||pool.B===0){p.status='ref';p.paid=p.amt;}
+    else if(p.side===winner){p.status='won';p.paid=p.amt*multOf(pool[winner],pool[winner==='A'?'B':'A']);}
+    else{p.status='lost';p.paid=0;}
+    balance+=p.paid;
+    if(p.status==='won') toast(`Called it! +${fmtSOL(p.paid-p.amt)} tSOL on ${p.asset}`,'win');
+    else if(p.status==='lost') toast(`Rekt. ${p.asset} went the other way (−${fmtSOL(p.amt)} tSOL)`,'loss');
+    else toast(`Refunded ${fmtSOL(p.amt)} tSOL on ${p.asset}`,'info');
+  }
+  updWallet();
+}
+
+// ---------- markets (YES/NO by a deadline) ----------
+const TF={
+  '1H':{label:'1 hour',next(t){let c=Math.ceil(t/HR)*HR;if(c-t<20*MIN)c+=HR;return c;}},
+  '4H':{label:'4 hours',next(t){let c=Math.ceil(t/(4*HR))*4*HR;if(c-t<HR)c+=4*HR;return c;}},
+  'D':{label:'Today',next(t){let c=Math.ceil(t/DAY)*DAY;if(c-t<4*HR)c+=DAY;return c;}},
+  'W':{label:'This week',next(t){const d=new Date(t);const add=((8-d.getUTCDay())%7)||7;let c=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+add);if(c-t<DAY)c+=7*DAY;return c;}},
+  'M':{label:'This month',next(t){const d=new Date(t);let c=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1);if(c-t<3*DAY)c=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+2,1);return c;}},
+};
+const TF_FOR={major:['1H','4H','D','W','M'],meme:['4H','D','W']};
+function niceStep(x){const m=Math.pow(10,Math.floor(Math.log10(x)));const r=x/m;return (r<1.5?1:r<3.5?2:r<7.5?5:10)*m;}
+function probAbove(asset,K,msLeft){const a=ASSET[asset];const T=Math.max(msLeft,1000)/YEAR_MS;
+  const sd=Math.max(a.vol*Math.sqrt(T),0.004);return clamp(normCDF((Math.log(a.px/K)-0.5*a.vol*a.vol*T)/sd),0.02,0.98);}
+let mkSeq=0;
+function makeMarket(asset,tf){const a=ASSET[asset];const close=TF[tf].next(now());const T=(close-now())/YEAR_MS;
+  const move=a.vol*Math.sqrt(T)*(0.25+Math.random()*0.55)*(Math.random()<0.5?-1:1);
+  const step=niceStep(a.px*Math.max(0.0025,0.35*a.vol*Math.sqrt(T)));
+  let K=Math.round(a.px*Math.exp(move)/step)*step; if(K<=0)K=step; if(Math.abs(K-a.px)/a.px<0.0005)K+=step;
+  const implied=clamp(probAbove(asset,K,close-now())+gauss()*0.055,0.07,0.93);
+  const total=(a.tier==='meme'?30:60)+Math.random()*(a.tier==='meme'?90:260);
+  return {id:'m'+(++mkSeq),asset,tf,K,close,yes:total*implied,no:total*(1-implied),done:false};}
+let MK=[];
+for(const k of MAJORS)for(const tf of TF_FOR.major)MK.push(makeMarket(k,tf));
+for(const k of MEMES)for(const tf of TF_FOR.meme)MK.push(makeMarket(k,tf));
+const mQ=m=>`${ASSET[m.asset].name} above $${fmtUSD(m.K)} by ${fmtWhen(m.close)}?`;
+function cpRead(m){const iy=m.yes/(m.yes+m.no),mp=probAbove(m.asset,m.K,m.close-now()),edge=mp-iy;
+  return {iy,mp,edge,cls:edge>0.05?'cheap':edge<-0.05?'rich':'fair',word:edge>0.05?'YES looks cheap':edge<-0.05?'YES looks pricey':'Fair price'};}
+
+// ---------- rounds (UP/DOWN vs locked price) ----------
+const DURS={'5m':5*MIN,'15m':15*MIN,'1h':HR};
+const RS={};
+function seedPool(a){const base=(a.tier==='meme'?8:20)+Math.random()*(a.tier==='meme'?30:80);const r=0.3+Math.random()*0.4;return {up:base*r,down:base*(1-r)};}
+function getRS(asset,dk){const key=asset+'|'+dk;if(RS[key])return RS[key];
+  const D=DURS[dk],a=ASSET[asset],e=Math.floor(now()/D),st={key,asset,dk,D,cur:e,rounds:{}};
+  const sd=a.vol*Math.sqrt(D/YEAR_MS);let p=a.px*Math.exp(sd*gauss());
+  for(const i of [e-2,e-1]){const lock=p,close=lock*Math.exp(sd*gauss());p=close;st.rounds[i]={idx:i,start:i*D,end:(i+1)*D,lock,close,...seedPool(a),status:'ended'};}
+  st.rounds[e]={idx:e,start:e*D,end:(e+1)*D,lock:a.px*Math.exp(sd*0.6*gauss()),close:null,...seedPool(a),status:'live'};
+  const nx=seedPool(a);st.rounds[e+1]={idx:e+1,start:(e+1)*D,end:(e+2)*D,lock:null,close:null,up:nx.up*0.4,down:nx.down*0.4,status:'next'};
+  st.rounds[e+2]={idx:e+2,start:(e+2)*D,end:(e+3)*D,lock:null,close:null,up:0,down:0,status:'later'};
+  RS[key]=st;return st;}
+function advanceRS(st){const e=Math.floor(now()/st.D);let ch=false;
+  while(st.cur<e){const live=st.rounds[st.cur],nx=st.rounds[st.cur+1],a=ASSET[st.asset];
+    live.close=a.px;live.status='ended';
+    settlePositions('round',st.key+'#'+live.idx,live.close>live.lock?'A':live.close<live.lock?'B':'TIE');
+    nx.lock=a.px;nx.status='live';
+    const lt=st.rounds[st.cur+2];lt.status='next';const sp=seedPool(a);lt.up=sp.up*0.3;lt.down=sp.down*0.3;
+    const ni=st.cur+3;st.rounds[ni]={idx:ni,start:ni*st.D,end:(ni+1)*st.D,lock:null,close:null,up:0,down:0,status:'later'};
+    delete st.rounds[st.cur-2];st.cur++;ch=true;}
+  return ch;}
+
+// ---------- UI state ----------
+let mode='markets', mAsset='ALL', mTF='D', rAsset='SOL', rDur='5m';
+let slip=null; // {kind:'market'|'round', ref, side:'A'|'B'}
+const $=(s,r=document)=>r.querySelector(s);
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+
+function renderFilters(){
+  const ra=$('#rowAsset'),rt=$('#rowTime');ra.innerHTML='';rt.innerHTML='';
+  const pill=(label,on,fn,extra='')=>{const b=el('button','pill',label+extra);b.type='button';b.setAttribute('aria-pressed',on);b.onclick=fn;return b;};
+  if(mode==='markets'){
+    ra.appendChild(el('span','flabel','Coins'));
+    for(const [k,l] of [['ALL','All'],['BTC','BTC'],['ETH','ETH'],['SOL','SOL'],['MEME','Memes']]) ra.appendChild(pill(l,mAsset===k,()=>{mAsset=k;renderAll();}));
+    rt.appendChild(el('span','flabel','Ends'));
+    for(const [k,l] of [['1H','1 hour'],['4H','4 hours'],['D','Today'],['W','This week'],['M','This month'],['ALL','Any time']]) rt.appendChild(pill(l,mTF===k,()=>{mTF=k;renderAll();}));
+  } else if(mode==='live'){
+    // on-chain view has no filters
+  } else {
+    ra.appendChild(el('span','flabel','Coin'));
+    for(const k of [...MAJORS,...MEMES]) ra.appendChild(pill(k,rAsset===k,()=>{rAsset=k;renderAll();},ASSET[k].tier==='meme'?`<span class="mc">${fmtBig(ASSET[k].mcap)}</span>`:''));
+    rt.appendChild(el('span','flabel','Round'));
+    for(const k of Object.keys(DURS)) rt.appendChild(pill(k,rDur===k,()=>{rDur=k;renderAll();}));
+  }
+  $('#memeNote').hidden=mode==='live'||!(mode==='markets'?mAsset==='MEME':ASSET[rAsset].tier==='meme');
+  document.querySelectorAll('.mode').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+}
+
+// ---------- sparkline ----------
+function spark(cv,hist,color){const dpr=Math.min(2,window.devicePixelRatio||1);const w=cv.clientWidth||140,h=cv.clientHeight||44;
+  cv.width=w*dpr;cv.height=h*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);
+  const lo=Math.min(...hist),hi=Math.max(...hist),rg=(hi-lo)||1,X=i=>i/(hist.length-1)*(w-6),Y=v=>h-5-((v-lo)/rg)*(h-10);
+  x.beginPath();hist.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));
+  x.strokeStyle=color;x.lineWidth=2;x.lineJoin='round';x.stroke();
+  x.lineTo(X(hist.length-1),h);x.lineTo(0,h);x.closePath();const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,color+'40');g.addColorStop(1,color+'00');x.fillStyle=g;x.fill();
+  x.beginPath();x.arc(X(hist.length-1),Y(hist[hist.length-1]),3.2,0,7);x.fillStyle=color;x.fill();x.lineWidth=1.5;x.strokeStyle='#06070e';x.stroke();}
+
+// ---------- markets view ----------
+function visibleMarkets(){return MK.filter(m=>!m.done)
+  .filter(m=>mAsset==='ALL'||m.asset===mAsset||(mAsset==='MEME'&&ASSET[m.asset].tier==='meme'))
+  .filter(m=>mTF==='ALL'||m.tf===mTF)
+  .sort((a,b)=>a.close-b.close||ASSET[b.asset].mcap-ASSET[a.asset].mcap);}
+function renderMarkets(){
+  const feed=$('#feed');feed.innerHTML='';const list=visibleMarkets();
+  if(!list.length){feed.appendChild(el('div','box',`<div class="empty">No open markets for this filter. Try another coin or end time.</div>`));return;}
+  const grid=el('div','grid');feed.appendChild(grid);
+  for(const m of list){const a=ASSET[m.asset];
+    const c=el('article','mk');c.dataset.id=m.id;
+    c.innerHTML=`<div class="mkhead">${stk(m.asset)}<div style="min-width:0"><div class="tags"><span class="tf">${TF[m.tf].label}</span><span class="aitag" data-ai hidden></span></div><div class="mkq">${esc(mQ(m))}</div></div></div>
+      <div class="mkmid"><div class="chance"><span data-ch></span><small>chance YES</small></div><canvas data-sp></canvas>
+        <div class="cd" data-cdb><div class="t" data-cd></div><div class="l">left</div></div></div>
+      <div class="sides"><button class="press up" type="button" data-s="A"><span>YES</span><span class="x" data-xa></span></button>
+        <button class="press down" type="button" data-s="B"><span>NO</span><span class="x" data-xb></span></button></div>
+      <div class="mkfoot"><span><span data-now></span> · <span data-px></span></span><span data-pot></span></div>`;
+    c.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>openSlip('market',m.id,b.dataset.s));
+    grid.appendChild(c);updMarket(c,m);}
+  markSel();
+}
+function updMarket(c,m){const a=ASSET[m.asset];const left=m.close-now();const r=cpRead(m);
+  c.querySelector('[data-ch]').textContent=Math.round(r.iy*100)+'%';
+  c.querySelector('[data-cd]').textContent=fmtLeft(left);c.querySelector('[data-cdb]').classList.toggle('soon',left<10*MIN);
+  const ch=chg60(m.asset);spark(c.querySelector('[data-sp]'),a.hist.slice(-90),ch>=0?'#2fe39a':'#ff5a6e');
+  const ai=c.querySelector('[data-ai]');ai.hidden=r.cls==='fair';
+  if(r.cls!=='fair'){ai.textContent=r.cls==='cheap'?'AI: YES cheap':'AI: NO value';ai.className='aitag '+r.cls;}
+  c.querySelector('[data-xa]').textContent=multOf(m.yes,m.no).toFixed(2)+'×';
+  c.querySelector('[data-xb]').textContent=multOf(m.no,m.yes).toFixed(2)+'×';
+  const need=c.querySelector('[data-px]');
+  if(a.px>=m.K){need.textContent='above';need.className='up';}else{need.textContent='+'+((m.K-a.px)/a.px*100).toFixed(2)+'% to go';need.className='down';}
+  c.querySelector('[data-now]').textContent='$'+fmtUSD(a.px);
+  c.querySelector('[data-pot]').textContent=`pot ${Math.round(m.yes+m.no)}/${a.cap}`;}
+
+// ---------- rounds view ----------
+function renderRounds(){
+  const feed=$('#feed');feed.innerHTML='';const st=getRS(rAsset,rDur);advanceRS(st);const a=ASSET[rAsset];
+  const w=el('div','rwrap');
+  w.innerHTML=`<div class="rhead">${stk(rAsset,46)}<div><h2>${esc(a.name)} · ${rDur}</h2><div class="sub">Pyth ${rAsset}/USD · pot cap ${a.cap} tSOL${a.tier==='meme'?' · mcap '+fmtBig(a.mcap)+' · vol '+fmtBig(a.v24):''}</div></div>
+    <span class="spacer"></span><div style="text-align:right"><div class="bigpx" data-rpx></div><div class="sub">live price</div></div></div><div class="strip" data-strip></div>`;
+  feed.appendChild(w);const strip=w.querySelector('[data-strip]');
+  const rs=Object.values(st.rounds).sort((x,y)=>x.idx-y.idx);
+  for(const r of rs){
+    const ref=st.key+'#'+r.idx,mine=positions.filter(p=>p.kind==='round'&&p.ref===ref);
+    const mineTxt=mine.length?`<div class="mine">Your call: ${mine.map(p=>p.sideName+' '+fmtSOL(p.amt)).join(' + ')}</div>`:'';
+    const label={ended:'Ended',live:'Live',next:'Next',later:'Later'}[r.status];
+    const head=`<div class="rtop"><span class="st ${r.status}">${label}</span><span>${r.status==='ended'?'':'#'+String(r.idx).slice(-5)}</span></div>`;
+    const rc=el('div','rc '+r.status);rc.dataset.idx=r.idx;
+    if(r.status==='ended'){const up=r.close>r.lock,dn=r.close<r.lock;
+      rc.innerHTML=head+`<div class="dir u ${up?'win':''}"><span>UP</span><span class="x">${multOf(r.up,r.down).toFixed(2)}×</span></div>
+        <div class="rbody"><div class="rl hl"><span class="k">Closed</span><span class="v ${up?'up':dn?'down':''}">$${fmtUSD(r.close)}</span></div>
+        <div class="rl"><span class="k">Locked</span><span class="v">$${fmtUSD(r.lock)}</span></div>
+        <div class="rl"><span class="k">Move</span><span class="v ${up?'up':dn?'down':''}">${((r.close-r.lock)/r.lock*100).toFixed(3)}%</span></div>
+        <div class="rl"><span class="k">Pool</span><span class="v">${fmtSOL(r.up+r.down)} tSOL</span></div></div>
+        <div class="dir d ${dn?'win':''}"><span>DOWN</span><span class="x">${multOf(r.down,r.up).toFixed(2)}×</span></div>${mineTxt}
+        <div class="stamp ${up?'up':dn?'down':''}">${up?'UP won':dn?'DOWN won':'Tie'}</div>`;
+    } else if(r.status==='live'){
+      rc.innerHTML=head+`<div class="prog"><i data-prog></i></div>
+        <div class="dir u" data-au><span>UP</span><span class="x">${multOf(r.up,r.down).toFixed(2)}×</span></div>
+        <div class="rbody"><div class="rl hl"><span class="k">Now</span><span class="v" data-lpx></span></div>
+        <div class="rl"><span class="k">Locked</span><span class="v">$${fmtUSD(r.lock)}</span></div>
+        <div class="rl"><span class="k">vs lock</span><span class="v" data-ld></span></div>
+        <div class="rl"><span class="k">Pool</span><span class="v">${fmtSOL(r.up+r.down)} tSOL</span></div>
+        <div class="rl"><span class="k">Ends in</span><span class="v" data-ll></span></div></div>
+        <div class="dir d" data-ad><span>DOWN</span><span class="x">${multOf(r.down,r.up).toFixed(2)}×</span></div>${mineTxt}`;
+    } else if(r.status==='next'){
+      rc.innerHTML=head+`<div class="rbody"><div class="rl"><span class="k">Starts in</span><span class="v" data-nl></span></div>
+        <div class="rl"><span class="k">Pool</span><span class="v" data-np></span></div>
+        <div class="rl"><span class="k">UP pays</span><span class="v up" data-nu></span></div>
+        <div class="rl"><span class="k">DOWN pays</span><span class="v down" data-nd></span></div>
+        <div class="rtip" data-tip></div></div>
+        <div class="rbtns"><button class="press up" type="button" data-s="A">UP</button><button class="press down" type="button" data-s="B">DOWN</button></div>${mineTxt}`;
+      rc.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>openSlip('round',ref,b.dataset.s));
+    } else {
+      rc.innerHTML=head+`<div class="rbody" style="justify-content:center;align-items:center;text-align:center;gap:4px">
+        <div class="rl" style="color:var(--faint)">Opens for calls at</div><div style="font-family:var(--display);font-size:26px">${fmtHM(r.start)}</div>
+        <div class="rl" style="color:var(--faint)">ends ${fmtHM(r.end)}</div></div>`;
+    }
+    strip.appendChild(rc);
+  }
+  const lv=strip.querySelector('.rc.live');if(lv)strip.scrollLeft=Math.max(0,lv.offsetLeft-strip.offsetLeft-14);
+  updRounds();
+}
+function updRounds(){const st=RS[rAsset+'|'+rDur];if(!st)return;const a=ASSET[rAsset];
+  const rp=$('[data-rpx]');if(rp)rp.textContent='$'+fmtUSD(a.px);
+  const live=st.rounds[st.cur],nx=st.rounds[st.cur+1];
+  const lc=document.querySelector(`.rc.live[data-idx="${st.cur}"]`);
+  if(lc){const d=a.px-live.lock,up=d>0,dn=d<0;
+    const lp=lc.querySelector('[data-lpx]');lp.textContent='$'+fmtUSD(a.px);lp.className='v '+(up?'up':dn?'down':'');
+    const ld=lc.querySelector('[data-ld]');ld.textContent=(d>=0?'+':'')+(d/live.lock*100).toFixed(3)+'%';ld.className='v '+(up?'up':dn?'down':'');
+    lc.querySelector('[data-ll]').textContent=fmtLeft(live.end-now());
+    lc.querySelector('[data-prog]').style.width=clamp((now()-live.start)/st.D*100,0,100)+'%';
+    lc.querySelector('[data-au]').classList.toggle('win',up);lc.querySelector('[data-ad]').classList.toggle('win',dn);}
+  const nc=document.querySelector(`.rc.next[data-idx="${st.cur+1}"]`);
+  if(nc){const um=multOf(nx.up,nx.down),dm=multOf(nx.down,nx.up);
+    nc.querySelector('[data-nl]').textContent=fmtLeft(nx.start-now());
+    nc.querySelector('[data-np]').textContent=fmtSOL(nx.up+nx.down)+' tSOL';
+    nc.querySelector('[data-nu]').textContent=um.toFixed(2)+'×';nc.querySelector('[data-nd]').textContent=dm.toFixed(2)+'×';
+    nc.querySelector('[data-tip]').innerHTML=`<b>AI:</b> over ${rDur} UP and DOWN are close to a coin flip. <b>${um>dm?'UP':'DOWN'}</b> pays more right now.`;}}
+
+// ---------- bet slip ----------
+function slipTarget(){
+  if(!slip)return null;
+  if(slip.kind==='chain')return window.LIVE&&LIVE.ok?LIVE.slipTarget(slip):null;
+  if(slip.kind==='market'){const m=MK.find(x=>x.id===slip.ref&&!x.done);if(!m||now()>=m.close)return null;const a=ASSET[m.asset];
+    return {asset:m.asset,title:mQ(m),sub:`${TF[m.tf].label} market · Pyth ${m.asset}/USD`,names:['YES','NO'],cap:a.cap,
+      pool:()=>({A:m.yes,B:m.no}),add:(s,v)=>{s==='A'?m.yes+=v:m.no+=v;},closes:m.close,closesLabel:'Settles in',
+      cp:()=>{const r=cpRead(m);return `<div class="h"><span class="tag">AI</span>Co-pilot read</div>
+        <div class="nums"><div><b>${(r.iy*100).toFixed(0)}%</b><span>crowd</span></div><div><b>${(r.mp*100).toFixed(0)}%</b><span>model</span></div><div><b class="${r.edge>=0?'up':'down'}">${r.edge>=0?'+':''}${(r.edge*100).toFixed(1)}</b><span>edge pts</span></div></div>
+        ${Math.abs(r.edge)<0.05?'Crowd and model roughly agree. No clear edge here.':r.edge>0?'The crowd prices YES below the model, so YES looks cheap.':'The crowd prices YES above the model, so NO looks like better value.'} This is a guide from price and volatility, not a promise.`;},
+      label:mQ(m),ref:m.id,kind:'market'};}
+  const [key,idx]=slip.ref.split('#');const st=RS[key];const r=st&&st.rounds[idx];if(!r||r.status!=='next'||now()>=r.start)return null;const a=ASSET[st.asset];
+  return {asset:st.asset,title:`${a.name} · ${st.dk} round #${String(r.idx).slice(-5)}`,sub:`Locks at ${fmtHM(r.start)}, ends ${fmtHM(r.end)}`,names:['UP','DOWN'],cap:a.cap,
+    pool:()=>({A:r.up,B:r.down}),add:(s,v)=>{s==='A'?r.up+=v:r.down+=v;},closes:r.start,closesLabel:'Locks in',
+    cp:()=>{const um=multOf(r.up,r.down),dm=multOf(r.down,r.up);return `<div class="h"><span class="tag">AI</span>Co-pilot read</div>Over ${st.dk} the model sees UP and DOWN as close to 50/50. With no view, the side that pays more (<b>${um>dm?'UP':'DOWN'}</b>, ${Math.max(um,dm).toFixed(2)}×) is the better value.`;},
+    label:`${st.asset} ${st.dk} round #${String(r.idx).slice(-5)}`,ref:slip.ref,kind:'round'};
+}
+function openSlip(kind,ref,side){slip={kind,ref,side};renderSlip();markSel();
+  if(matchMedia('(max-width:900px)').matches)$('#slip').classList.add('sheet');
+  else $('#slip').scrollIntoView({block:'nearest',behavior:'smooth'});}
+function closeSlip(){slip=null;$('#slip').classList.remove('sheet');renderSlip();markSel();}
+function markSel(){document.querySelectorAll('.mk').forEach(c=>c.classList.toggle('sel',!!slip&&slip.kind==='market'&&slip.ref===c.dataset.id));}
+function renderSlip(){
+  const body=$('#slipBody'),box=$('#slip');const t=slipTarget();
+  box.classList.toggle('hot',!!t);
+  if(!t){body.innerHTML=`<div class="empty">Tap YES or NO on a market, or UP or DOWN on the next round. Your pick lands here.</div>`;return;}
+  body.innerHTML=`<div class="slipb">
+    <div class="sliptitle">${stk(t.asset,34)}<div style="min-width:0">${esc(t.title)}<div class="slipsub">${esc(t.sub)}</div></div></div>
+    <div class="toggle"><button type="button" class="a" data-side="A">${t.names[0]}</button><button type="button" class="b" data-side="B">${t.names[1]}</button></div>
+    <div class="amtrow"><input class="amt" id="slipAmt" type="number" inputmode="decimal" min="0.1" step="0.1" value="1" aria-label="Amount in test SOL"><label for="slipAmt">tSOL</label></div>
+    <div class="quick"><button type="button" data-q="1">1</button><button type="button" data-q="5">5</button><button type="button" data-q="10">10</button><button type="button" data-q="max">Max</button></div>
+    <div class="kv"><div><span>Pays now</span><b data-k="mult"></b></div><div><span>If you win</span><b class="big" data-k="win"></b></div>
+      <div><span>Pot</span><b data-k="pot"></b></div><div><span data-k="cl"></span><b data-k="left"></b></div></div>
+    <div class="cp" data-k="cp"></div>
+    <button class="press gold place" type="button" id="placeBtn">Place call</button>
+    <button class="clear" type="button" id="clearBtn">Clear slip</button></div>`;
+  body.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{slip.side=b.dataset.side;updSlip();});
+  const amt=$('#slipAmt');amt.oninput=updSlip;
+  body.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{amt.value=b.dataset.q==='max'?(wallet?Math.floor(balance*10)/10:10):b.dataset.q;updSlip();});
+  $('#clearBtn').onclick=closeSlip;$('#placeBtn').onclick=placeBet;
+  updSlip();
+}
+function updSlip(){
+  if(!slip)return;const t=slipTarget();
+  if(!t){toast('Betting just closed on that one','info');closeSlip();return;}
+  const body=$('#slipBody');if(!body.querySelector('#slipAmt'))return;
+  body.querySelectorAll('[data-side]').forEach(b=>b.classList.toggle('on',b.dataset.side===slip.side));
+  const v=parseFloat($('#slipAmt').value)||0,p=t.pool(),mine=slip.side==='A'?p.A:p.B,other=slip.side==='A'?p.B:p.A,pm=multOf(mine+v,other);
+  const q=k=>body.querySelector(`[data-k="${k}"]`);
+  q('mult').textContent=pm.toFixed(2)+'×';q('win').textContent=fmtSOL(v*pm)+' tSOL';
+  q('pot').textContent=`${fmtSOL(p.A+p.B)} / ${t.cap} tSOL`;q('cl').textContent=t.closesLabel;q('left').textContent=fmtLeft(t.closes-now());
+  q('cp').innerHTML=t.cp();
+  if(t.onchain){q('win').textContent=fmtSOL(v*pm)+' SOL';q('pot').textContent=`${fmtSOL(p.A+p.B)} / ${t.cap} SOL`;
+    $('#placeBtn').textContent=LIVE.wallet?`Sign ${t.names[slip.side==='A'?0:1]} for ${v} SOL`:'Connect Phantom to bet';return;}
+  $('#placeBtn').textContent=wallet?`Call ${t.names[slip.side==='A'?0:1]} for ${fmtSOL(v)} tSOL`:'Connect wallet to call';
+}
+function placeBet(){
+  const t=slipTarget();if(!t){closeSlip();return;}
+  if(t.onchain){LIVE.bet(t,slip.side,parseFloat($('#slipAmt').value)||0);return;}
+  if(!wallet){connect();updSlip();return;}
+  const v=parseFloat($('#slipAmt').value)||0,p=t.pool();
+  if(v<0.1){toast('Minimum call is 0.1 tSOL','info');return;}
+  if(v>balance+1e-9){toast(`Not enough test SOL. You have ${fmtSOL(balance)}.`,'info');return;}
+  if(p.A+p.B+v>t.cap){toast(`Pot cap is ${t.cap} tSOL. Room left: ${fmtSOL(Math.max(0,t.cap-p.A-p.B))}`,'info');return;}
+  const side=slip.side;balance-=v;t.add(side,v);
+  positions.unshift({kind:t.kind,ref:t.ref,side,amt:v,label:t.label,asset:t.asset,ends:t.kind==='market'?t.closes:(()=>{const[k,i]=t.ref.split('#');return RS[k].rounds[i].end;})(),
+    sideName:t.names[side==='A'?0:1],pool:t.pool,status:'open',paid:0});
+  toast(`Locked in: ${t.names[side==='A'?0:1]} for ${fmtSOL(v)} tSOL`);
+  closeSlip();updWallet();renderAll();
+}
+
+// ---------- rail ----------
+const resWord={won:'won',lost:'lost',ref:'refund'};
+function renderRail(){
+  $('#posCnt').textContent=positions.length;const box=$('#positions');
+  if(!positions.length)box.innerHTML='<div class="empty">No calls yet. Everything here is test SOL on devnet.</div>';
+  else{box.innerHTML='';for(const p of positions){const pool=p.pool(),mine=p.side==='A'?pool.A:pool.B,other=p.side==='A'?pool.B:pool.A;
+    const right=p.status==='open'?`<div style="color:var(--gold)">${fmtSOL(p.amt*multOf(mine,other))}</div><div class="sm">to win</div>`
+      :`<div class="${p.paid-p.amt>=0?'up':'down'}">${p.paid-p.amt>=0?'+':''}${fmtSOL(p.paid-p.amt)}</div><div class="sm"><span class="res ${p.status==='won'?'up':p.status==='lost'?'down':''}">${resWord[p.status]}</span></div>`;
+    box.appendChild(el('div','pos',`<span class="s ${p.side==='A'?'a':'b'}">${p.sideName}</span><div class="m"><div class="ln">${esc(p.label)}</div>
+      <div class="sm">${fmtSOL(p.amt)} tSOL · ${p.status==='open'?fmtLeft(p.ends-now())+' left':'settled'}</div></div><div class="p">${right}</div>`));}}
+  const b=$('#board');b.innerHTML='';const rows=[...board];if(wallet)rows.push({nm:wallet+' (you)',pnl:realized(),me:true});
+  rows.sort((x,y)=>y.pnl-x.pnl).forEach((r,i)=>b.appendChild(el('div','lb'+(r.me?' me':''),`<span class="rk">${i+1}</span><span class="nm">${esc(r.nm)}</span><span class="pnl ${r.pnl>=0?'up':'down'}">${r.pnl>=0?'+':''}${fmtSOL(r.pnl)}</span>`)));
+}
+
+// ---------- ticker + hero ----------
+function renderTape(){const keys=[...MAJORS,...MEMES];const one=keys.map(k=>`<span class="tk" data-tk="${k}"><b>${k}</b><span data-p></span><span class="c" data-c></span></span>`).join('');
+  $('#tape').innerHTML=one+one;updTape();}
+function updTape(){document.querySelectorAll('[data-tk]').forEach(s=>{const k=s.dataset.tk,c=chg60(k);
+  s.querySelector('[data-p]').textContent='$'+fmtUSD(ASSET[k].px);const ce=s.querySelector('[data-c]');ce.textContent=(c>=0?'▲':'▼')+Math.abs(c).toFixed(2)+'%';ce.className='c '+(c>=0?'up':'down');});
+  $('#heroPx').textContent='$'+fmtUSD(ASSET.SOL.px);const c=chg60('SOL');const h=$('#heroChg');h.textContent=(c>=0?'+':'')+c.toFixed(2)+'% · 2m';h.className=c>=0?'up':'down';}
+
+function renderAll(){document.querySelectorAll('.rail .box:not(.slip)').forEach(b=>b.hidden=mode==='live');renderFilters();if(mode==='markets')renderMarkets();else if(mode==='live'){if(window.LIVE)LIVE.render();}else renderRounds();renderRail();tickClock();}
+function tickClock(){const c=$('#clock');if(c)c.textContent='live · '+new Date().toLocaleTimeString('en-US',{hour12:false});}
+
+// ---------- loop ----------
+let lastRail=0;
+function tick(){
+  for(const k in ASSET){const a=ASSET[k];if(!a.live)a.px=a.px*Math.exp(a.vol/Math.sqrt(SEC_PER_YEAR)*gauss());a.hist.push(a.px);if(a.hist.length>240)a.hist.shift();}
+  for(const m of MK){if(m.done||Math.random()>0.06)continue;const a=ASSET[m.asset],v=0.2+Math.random()*2.5;if(m.yes+m.no+v>a.cap)continue;
+    const pY=clamp(probAbove(m.asset,m.K,m.close-now())+gauss()*0.2,0.05,0.95);if(Math.random()<pY)m.yes+=v;else m.no+=v;}
+  for(const key in RS){const st=RS[key],nx=st.rounds[st.cur+1],a=ASSET[st.asset];
+    if(nx&&Math.random()<0.25&&nx.up+nx.down<a.cap*0.8){const v=0.2+Math.random()*3;if(Math.random()<0.5)nx.up+=v;else nx.down+=v;}}
+  let structural=false;
+  for(const m of MK){if(m.done||now()<m.close)continue;m.done=true;settlePositions('market',m.id,ASSET[m.asset].px>=m.K?'A':'B');MK.push(makeMarket(m.asset,m.tf));structural=true;}
+  MK=MK.filter(m=>!m.done||positions.some(p=>p.ref===m.id));
+  for(const key in RS)if(advanceRS(RS[key]))structural=true;
+  if(structural){renderAll();}
+  else{
+    if(mode==='markets')document.querySelectorAll('.mk').forEach(c=>{const m=MK.find(x=>x.id===c.dataset.id);if(m&&!m.done)updMarket(c,m);});
+    else if(mode==='rounds')updRounds();
+    if(now()-lastRail>2000){renderRail();lastRail=now();}
+  }
+  updSlip();updTape();tickClock();
+}
+
+// ---------- wallet + chrome ----------
+function updWallet(){$('#connectBtn').textContent=wallet?`${wallet} · ${fmtSOL(balance)} tSOL`:'Connect wallet';}
+function connect(){if(wallet){toast('Connected to devnet','info');return;}wallet='Fk9Q…7nR2';balance=50;toast('Wallet connected · 50 test SOL','info');updWallet();renderRail();}
+$('#connectBtn').onclick=()=>{connect();updSlip();};
+$('#howBtn').onclick=()=>toast(mode==='rounds'?'Pyth locks the price when a round starts. At the end, above the lock pays UP and below pays DOWN.':'At the deadline the program reads the Pyth price and pays the winning side. Anyone can trigger it.','info');
+$('#slipClose').onclick=closeSlip;
+document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{if(mode===b.dataset.mode)return;mode=b.dataset.mode;closeSlip();renderAll();});
+let tT=0;function toast(msg,kind){const t=$('#toast');t.textContent=msg;t.className='toast show '+(kind||'');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),3000);}
+
+renderTape();renderAll();renderSlip();
+setInterval(tick,1000);
+</script>
+<script src="live/flipcall.js?v=3"></script>
+<script src="live/config.js?v=3"></script>
+<script src="live/live.js?v=3"></script>

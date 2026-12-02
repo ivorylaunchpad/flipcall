@@ -1,0 +1,10 @@
+# devnet keeper wallet (test key, still never commit it)
+keeper/keeper-devnet.json
+keys/
+
+# local-only files
+keeper/keeper.log
+index.before-flipcall.html
+GODMODE-PROMPT.md
+.vercel/
+node_modules/

@@ -1,0 +1,11 @@
+keys/
+keeper/
+program/
+program-lite/
+deploy/
+live/e2e.js
+live/test-client.js
+index.before-flipcall.html
+GODMODE-PROMPT.md
+vendor/web3.LICENSE
+*.log
