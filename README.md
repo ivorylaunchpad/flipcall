@@ -13,6 +13,7 @@ Players fund each other. The program never takes a side, so there is no house ba
 
 | | |
 |---|---|
+| App | **https://flipcall-three.vercel.app** (open the **Live** tab, connect Phantom or Solflare on devnet) |
 | Program | [`5HsivqE6TinrxByfqjQHYr5Nu3pC7NyUj5GE4fVsXTSb`](https://explorer.solana.com/address/5HsivqE6TinrxByfqjQHYr5Nu3pC7NyUj5GE4fVsXTSb?cluster=devnet) |
 | Price source | Pyth `PriceUpdateV2` accounts (SOL/USD, BTC/USD sponsored feeds on devnet) |
 | Fee | 3% of the pot, only when a side wins (refunds are free) |
