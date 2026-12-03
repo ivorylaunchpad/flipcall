@@ -13,6 +13,7 @@ Players fund each other. The program never takes a side, so there is no house ba
 
 | | |
 |---|---|
+| Code | https://github.com/ivorylaunchpad/flipcall (MIT) |
 | App | **https://flipcall-three.vercel.app** (open the **Live** tab, connect Phantom or Solflare on devnet) |
 | Program | [`5HsivqE6TinrxByfqjQHYr5Nu3pC7NyUj5GE4fVsXTSb`](https://explorer.solana.com/address/5HsivqE6TinrxByfqjQHYr5Nu3pC7NyUj5GE4fVsXTSb?cluster=devnet) |
 | Price source | Pyth `PriceUpdateV2` accounts (SOL/USD, BTC/USD sponsored feeds on devnet) |
@@ -45,7 +46,7 @@ Lock, settle and void are permissionless. The keeper in this repo just does them
 
 | Path | What it is |
 |---|---|
-| `program-lite/src/lib.rs` | The deployed native Solana program (no Anchor, ~400 lines, 7 instructions) |
+| `program-lite/src/lib.rs` | The deployed native Solana program (no Anchor, ~400 lines, 7 instructions). Built and deployed with Solana Playground's native template |
 | `program/src/lib.rs` | The same rules written with Anchor (builds; not deployed, it costs 2.5× more rent) |
 | `live/flipcall.js` | Client library: PDAs, instruction builders, account and Pyth decoders (Node and browser) |
 | `live/live.js` | The page's live layer: real Pyth prices, on-chain markets, wallet bet and claim |
