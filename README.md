@@ -14,7 +14,7 @@ Players fund each other. The program never takes a side, so there is no house ba
 | | |
 |---|---|
 | Code | https://github.com/ivorylaunchpad/flipcall (MIT) |
-| Video | [25 s demo](media/flipcall-demo.mp4) (also at https://flipcall-three.vercel.app/media/flipcall-demo.mp4) |
+| Video | [40 s demo, includes a real devnet round from bet to claim](media/flipcall-demo.mp4) (also at https://flipcall-three.vercel.app/media/flipcall-demo.mp4) |
 | Keeper | Runs 24/7 on a server as a capped systemd service (`deploy/KEEPER-TO-VPS.ps1`) |
 | App | **https://flipcall-three.vercel.app** (open the **Live** tab, connect Phantom or Solflare on devnet) |
 | Program | [`5HsivqE6TinrxByfqjQHYr5Nu3pC7NyUj5GE4fVsXTSb`](https://explorer.solana.com/address/5HsivqE6TinrxByfqjQHYr5Nu3pC7NyUj5GE4fVsXTSb?cluster=devnet) |

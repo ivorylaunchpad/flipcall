@@ -24,7 +24,7 @@ async function send(ixs, signers, label) {
       log('ok', label, sig.slice(0, 20) + '…'); return sig;
     } catch (e) {
       const why = FC.explainError(e) || (e.message || '').split('\n')[0];
-      if (/rate|429|blockhash|timeout/i.test(why) && i < 3) { await sleep(3000); continue; }
+      if (/rate|429|blockhash|timeout|expired|block height/i.test(why) && i < 3) { await sleep(3000); continue; }
       throw new Error(`${label}: ${why}`);
     }
   }
@@ -46,6 +46,7 @@ async function pyth() { const pk = FC.pythAccount(FC.COINS.SOL.feed); const a = 
   const { ix, market: mk } = FC.ixCreate(programId, { creator: deployer.publicKey, id, feedHex: FC.COINS.SOL.feed, kind: FC.KIND.UPDOWN,
     betUntil, closeTs, capLamports: BigInt(LAMPORTS_PER_SOL), feeBps: 300 });
   await send([ix], [deployer], 'create SOL UP/DOWN round (bets close in 45s, ends in 105s)');
+  log('market', mk.toBase58());
 
   await send([FC.ixBet(programId, { player: p1.publicKey, market: mk, side: 1, lamports: 30000000n })], [p1], 'player 1 bets UP 0.03');
   await send([FC.ixBet(programId, { player: p2.publicKey, market: mk, side: 2, lamports: 10000000n })], [p2], 'player 2 bets DOWN 0.01');
@@ -60,6 +61,7 @@ async function pyth() { const pk = FC.pythAccount(FC.COINS.SOL.feed); const a = 
 
   // lock with a Pyth update published inside [bet_until, bet_until+180]
   for (;;) {
+    if ((await market(mk)).status !== 'open') { log('already locked by the keeper'); break; }
     const p = await pyth();
     if (p.publishTime >= betUntil) { await send([FC.ixLock(programId, { market: mk, priceAccount: p.pk })], [deployer], `lock at Pyth $${p.value.toFixed(4)}`); break; }
     if (Date.now() / 1000 > betUntil + 170) throw new Error('no fresh Pyth price to lock');
@@ -69,6 +71,7 @@ async function pyth() { const pk = FC.pythAccount(FC.COINS.SOL.feed); const a = 
 
   while (Date.now() / 1000 < closeTs + 1) await sleep(3000);
   for (;;) {
+    if ((await market(mk)).status === 'settled') { log('already settled by the keeper'); break; }
     const p = await pyth();
     if (p.publishTime >= closeTs) { await send([FC.ixSettle(programId, { market: mk, priceAccount: p.pk })], [deployer], `settle at Pyth $${p.value.toFixed(4)}`); break; }
     if (Date.now() / 1000 > closeTs + 170) throw new Error('no fresh Pyth price to settle');

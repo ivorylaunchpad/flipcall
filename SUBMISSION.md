@@ -7,7 +7,7 @@
 **Links**
 - Live demo: https://flipcall-three.vercel.app (open the **Live** tab, connect Phantom or Solflare on devnet)
 - GitHub: https://github.com/ivorylaunchpad/flipcall
-- Video (25 s): https://flipcall-three.vercel.app/media/flipcall-demo.mp4
+- Video (40 s, includes a real devnet round from bet to claim): https://flipcall-three.vercel.app/media/flipcall-demo.mp4
 - Program (devnet): 5HsivqE6TinrxByfqjQHYr5Nu3pC7NyUj5GE4fVsXTSb
 
 **Description**
@@ -26,7 +26,7 @@ How it works on-chain (native Solana program, no Anchor, 7 instructions):
 
 A keeper (Node, no dependencies beyond the official web3.js bundle) opens SOL/BTC rounds and hourly markets, locks, settles, voids and collects fees. It runs 24/7 on a server as a capped systemd service; anyone else can run the same instructions.
 
-Verified on devnet (live/e2e.js, 2 Dec 2026): two players bet UP 0.03 and DOWN 0.01, a late bet was refused, the round locked at Pyth $72.1459 and settled at $72.0156, DOWN won and was paid 0.0388 SOL, the loser got 0, the creator collected 0.0012 SOL.
+Verified on devnet (live/e2e.js, 2 Dec 2026): two players bet UP 0.03 and DOWN 0.01, a late bet was refused, the round locked at Pyth $72.1459 and settled at $72.0156, DOWN won and was paid 0.0388 SOL, the loser got 0, the creator collected 0.0012 SOL. Run again on 3 Dec 2026 with the keeper live on the server (market CcussJB5fqTyUxhexREcaxsFpsvU8LJA5mkJoakWxVC8): lock at $66.0948, settle at $65.8647, same payouts; this run is the one shown in the video.
 
 **Why Solana:** 400 ms blocks and sub-cent fees make 5-minute rounds with small bets practical, and Pyth's pull oracle gives a verifiable price at the exact settle time.
 
